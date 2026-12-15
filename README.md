@@ -15,6 +15,8 @@ Built with Python and Flask, the website provides public-facing pages for local 
 - **Projects:** Displays development projects and available project photographs.
 - **News and announcements:** Publishes articles and supporting photographs, including coverage of the SEMA-led flood assessment visit.
 - **News administration:** Provides an interface for creating news articles and uploading images.
+- **News management:** Allows administrators to edit articles and publish or unpublish them.
+- **Contact message inbox:** Allows authenticated administrators to review contact form submissions.
 - **Ward directory:** Lists the ten wards and available polling-unit records.
 - **Administration directory:** Presents available information about local government administrations.
 - **Departments:** Organises information about local government departments.
@@ -33,9 +35,11 @@ Built with Python and Flask, the website provides public-facing pages for local 
 | Bootstrap 5 | Responsive interface |
 | Flask-Login | User authentication |
 | Flask-WTF | Form handling and CSRF protection |
+| Flask-SQLAlchemy and Flask-Migrate | Database models and schema migrations |
+| PostgreSQL / SQLite | Persistent production data / local development database |
 | Bleach | HTML sanitisation |
 | Pillow | Image processing and validation |
-| JSON | Storage for selected application data |
+| JSON | Source format for initial data import and public directory records |
 | Gunicorn | Production WSGI server |
 
 ## Project Structure
@@ -43,6 +47,10 @@ Built with Python and Flask, the website provides public-facing pages for local 
 ```text
 agatu_website/
 ├── app.py
+├── models.py
+├── migrations/
+├── scripts/
+│   └── migrate_json_to_db.py
 ├── data/
 │   ├── news.json
 │   ├── wards.py
@@ -112,7 +120,31 @@ This key remains available in the current terminal session. If you open a new te
 
 For production, set a strong, persistent secret through your hosting provider's environment settings. Never commit secret keys or private environment files to Git.
 
-### 5. Run the application
+### 5. Create the database schema and import existing records
+
+The local development default is SQLite. Apply the schema and import the existing users and news:
+
+```bash
+flask --app app db upgrade
+python3 -m scripts.migrate_json_to_db
+```
+
+The import is safe to rerun; records already present in the database are skipped.
+
+### 6. Create an admin account
+
+Create an admin directly in the configured database:
+
+```bash
+python3 -m scripts.create_admin \
+  --username admin \
+  --email admin@example.com \
+  --full-name "Agatu LGA Administrator"
+```
+
+Enter and confirm a password of at least 12 characters when prompted. The password itself is never printed or stored in plaintext.
+
+### 7. Run the application
 
 ```bash
 python3 app.py
@@ -125,6 +157,19 @@ Open the local address shown in your terminal. By default, Flask commonly uses:
 Stop the development server with `Ctrl+C`.
 
 **Important:** Flask's built-in development server is for local development, not production hosting.
+
+## Render Deployment
+
+1. Create a Render PostgreSQL database and connect it to the web service using its internal connection URL in the `DATABASE_URL` environment variable.
+2. Set `FLASK_SECRET_KEY` to a generated, persistent secret and set `REQUIRE_PERSISTENT_STORAGE=true` to prevent accidental fallback to local SQLite or non-persistent uploads.
+3. Add a persistent disk to the web service, mounted at `/var/data`, and set `UPLOAD_FOLDER` to `/var/data/news-images`.
+4. Configure the pre-deploy command as `flask --app app db upgrade && python -m scripts.migrate_json_to_db`. The JSON import is idempotent.
+5. Keep the start command as the Gunicorn command in `Procfile`.
+6. Set `SESSION_COOKIE_SECURE=true` so authentication cookies are sent only over HTTPS.
+7. Set the Render health check path to `/health`.
+
+The original news photographs remain in `static/images`; new uploaded photographs are stored on the persistent disk and served by the application.
+Before retiring an existing Render instance, export any live `news.json`, `users.json`, `messages.json`, and uploaded images that are not present in this repository. The import command reads files from the deployed repository only; it cannot retrieve data from the old instance automatically.
 
 ## Main Routes
 
@@ -154,7 +199,7 @@ python3 -m unittest discover -s tests -v
 Check Python syntax:
 
 ```bash
-python3 -m compileall -q app.py data
+python3 -m compileall -q app.py models.py data scripts tests
 ```
 
 Validate the news JSON file:
@@ -184,18 +229,19 @@ The application includes several security-related measures:
 - Authentication for protected administrative functionality.
 - Image-upload size and file validation.
 - Generated filenames for uploaded images.
-- Atomic file replacement when saving news data.
+- Database transactions and schema migrations for news, users, and contact messages.
 
 These controls should be tested as the application evolves. In particular, authentication, permissions, upload handling, and error responses should be covered by automated tests.
 
-JSON storage is currently used for selected application data. A database may be appropriate if the application requires more concurrent editing, stronger relational integrity, or expanded operational requirements.
+PostgreSQL stores administrator accounts, news articles, and contact messages in production. SQLite is used by default for local development. Ward, school, health-facility, and other reference directories remain JSON-backed.
 
 ## Known Limitations
 
-- **Contact messages:** The existence of the contact form does not by itself mean messages are delivered or persistently stored. Those behaviours should be verified and implemented where required.
+- **Contact messages:** Valid submissions are stored in the configured database and can be reviewed from the admin dashboard. They are not emailed.
 - **Public records:** Ward, polling-unit, settlement, and administration records should be checked against reliable sources and labelled appropriately when verification is incomplete.
-- **Automated testing:** The existing route tests should be supplemented with tests for authentication, CSRF protection, news creation, invalid uploads, and error handling.
-- **Production readiness:** Deployment configuration, persistent secret management, file permissions, backups, and monitoring must be reviewed for the chosen hosting environment.
+- **Automated testing:** The suite covers public routes, directory filtering, contact submissions, CSRF, admin authorization, news publishing/editing/visibility, upload validation, and sanitization. Production-provider failure modes still need deployment-level testing.
+- **Production storage:** Contact messages and news articles use PostgreSQL. Uploaded images require a mounted persistent disk on Render; configure backups for both the database and disk.
+- **Production readiness:** Persistent secret management, file permissions, backups, monitoring, and secure transport must be reviewed for the chosen hosting environment.
 
 ## Development Guidelines
 

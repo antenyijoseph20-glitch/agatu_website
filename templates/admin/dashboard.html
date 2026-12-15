@@ -9,8 +9,12 @@
             <h2 class="h4 mb-0 fw-bold">Executive Admin Dashboard</h2>
             <small class="text-muted">Welcome, {{ current_user.full_name }} ({{ current_user.role | capitalize }})</small>
         </div>
-        <div>
-            <a href="{{ url_for('logout') }}" class="btn btn-outline-light btn-sm">Logout</a>
+        <div class="d-flex gap-2">
+            <a href="{{ url_for('admin_news_create') }}" class="btn btn-success btn-sm">Publish news</a>
+            <form method="post" action="{{ url_for('logout') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-outline-light btn-sm">Logout</button>
+            </form>
         </div>
     </div>
 </section>
@@ -66,15 +70,37 @@
                                 <th>Title</th>
                                 <th>Category</th>
                                 <th>Date</th>
+                                <th>Status</th>
+                                <th>Actions</th>
                             </tr>
                         </thead>
                         <tbody>
                             {% for item in news %}
                             <tr>
-                                <td class="fw-bold text-dark small">{{ item.title[:45] }}...</td>
+                                <td class="fw-bold text-dark small">{{ item.title[:45] }}{% if item.title|length > 45 %}...{% endif %}</td>
                                 <td><span class="badge bg-secondary small">{{ item.category }}</span></td>
                                 <td class="text-muted small">{{ item.created_at }}</td>
+                                <td>
+                                    {% if item.is_published %}
+                                    <span class="badge bg-success">Published</span>
+                                    {% else %}
+                                    <span class="badge bg-secondary">Unpublished</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div class="d-flex gap-2">
+                                        <a href="{{ url_for('admin_news_edit', article_id=item.id) }}" class="btn btn-sm btn-outline-primary">Edit</a>
+                                        <form method="post" action="{{ url_for('admin_news_toggle_publication', article_id=item.id) }}">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <button type="submit" class="btn btn-sm btn-outline-secondary">
+                                                {% if item.is_published %}Unpublish{% else %}Publish{% endif %}
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
                             </tr>
+                            {% else %}
+                            <tr><td colspan="5" class="text-center text-muted py-4">No news articles yet.</td></tr>
                             {% endfor %}
                         </tbody>
                     </table>

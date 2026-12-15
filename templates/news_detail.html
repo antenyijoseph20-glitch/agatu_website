@@ -24,7 +24,7 @@
             <!-- Featured Primary Image -->
             <div class="mb-4">
                 {% set main_img = post.image_file if post.image_file else 'default_news.jpg' %}
-                <img src="{{ url_for('static', filename='images/' + main_img) }}"
+                <img src="{{ url_for('news_image', filename=main_img) }}"
                      class="img-fluid rounded-4 w-100 shadow-sm mb-3 article-feature-image"
                      alt="{{ post.title }}"
                      loading="eager"
@@ -46,7 +46,7 @@
                     {% for add_img in post.additional_images %}
                     <div class="col-md-4">
                         <div class="card border-0 shadow-sm rounded-4 overflow-hidden h-100">
-                            <img src="{{ url_for('static', filename='images/' + add_img) }}"
+                            <img src="{{ url_for('news_image', filename=add_img) }}"
                                  class="card-img-top news-gallery-image"
                                  alt="Agatu Flood Assessment Field Photo"
                                  loading="lazy"
@@ -76,7 +76,7 @@
                 <div class="d-flex flex-column gap-3">
                     {% for recent in recent_posts %}
                     <div class="d-flex gap-3 align-items-center pb-3 border-bottom">
-                        <img src="{{ url_for('static', filename='images/' + (recent.image_file or 'default_news.jpg')) }}"
+                        <img src="{{ url_for('news_image', filename=(recent.image_file or 'default_news.jpg')) }}"
                              class="rounded-3 news-thumbnail"
                              alt="{{ recent.title }}"
                              loading="lazy"

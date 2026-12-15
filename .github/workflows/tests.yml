@@ -1,0 +1,40 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      FLASK_SECRET_KEY: ci-test-secret
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Apply database migrations
+        run: flask --app app db upgrade
+
+      - name: Verify migration state
+        run: flask --app app db check
+
+      - name: Run tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Validate source data and Python syntax
+        run: |
+          python -m json.tool data/news.json > /dev/null
+          python -m compileall -q app.py models.py forms.py data scripts tests

@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block title %}Edit News - Agatu LGA Portal{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card shadow-sm border-0 rounded-4">
+                <div class="card-header bg-success text-white p-4">
+                    <h1 class="h3 fw-bold mb-1">Edit News Article</h1>
+                    <p class="mb-0 text-white-50 small">Update article details or replace its cover image.</p>
+                </div>
+                <div class="card-body p-4">
+                    <form method="post" enctype="multipart/form-data">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="mb-3">
+                            <label for="title" class="form-label fw-bold">Headline / Title</label>
+                            <input type="text" class="form-control" id="title" name="title" value="{{ article.title }}" maxlength="250" required>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="category" class="form-label fw-bold">Category</label>
+                                <input type="text" class="form-control" id="category" name="category" value="{{ article.category }}" maxlength="120" required>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="author" class="form-label fw-bold">Author / Office</label>
+                                <input type="text" class="form-control" id="author" name="author" value="{{ article.author }}" maxlength="160" required>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="summary" class="form-label fw-bold">Short Summary</label>
+                            <textarea class="form-control" id="summary" name="summary" rows="3" required>{{ article.summary }}</textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label for="content" class="form-label fw-bold">Article Content (HTML supported)</label>
+                            <textarea class="form-control" id="content" name="content" rows="8" required>{{ article.content }}</textarea>
+                        </div>
+                        <div class="mb-4">
+                            <label for="image" class="form-label fw-bold">Replace Cover Photo (optional)</label>
+                            <input type="file" class="form-control" id="image" name="image" accept="image/jpeg,image/png,image/webp">
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center">
+                            <a href="{{ url_for('admin_dashboard') }}" class="btn btn-outline-secondary">Cancel</a>
+                            <button type="submit" class="btn btn-success fw-bold">Save changes</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
