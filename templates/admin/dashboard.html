@@ -20,6 +20,15 @@
 </section>
 
 <div class="container mb-5">
+    {% if news_error %}
+    <div class="alert alert-warning" role="alert">
+        <strong>News data temporarily unavailable.</strong>
+        The dashboard could not retrieve news articles from the database.
+        Please check the database connection or contact the system administrator.
+        No fallback articles are displayed in the management area.
+    </div>
+    {% endif %}
+
     <!-- Stat Cards -->
     <div class="row g-3 mb-4">
         <div class="col-md-3">

@@ -391,6 +391,41 @@ class AgatuWebsiteTestCase(unittest.TestCase):
                 0,
             )
 
+    def test_public_news_uses_json_fallback_when_news_table_is_missing(self):
+        with app.app_context():
+            NewsArticle.__table__.drop(db.engine)
+
+        try:
+            home_response = self.client.get("/")
+            news_response = self.client.get("/news")
+        finally:
+            with app.app_context():
+                db.session.remove()
+                NewsArticle.__table__.create(db.engine)
+
+        self.assertEqual(home_response.status_code, 200)
+        self.assertEqual(news_response.status_code, 200)
+
+        news_page = news_response.get_data(as_text=True)
+
+        self.assertIn(
+            "Agatu Chairman Leads Delegation to Commiserate with NSCDC",
+            news_page,
+        )
+        self.assertNotIn(
+            "Benue Government and CRS Launch RAPID Humanitarian Project",
+            news_page,
+        )
+
+    def test_empty_database_does_not_restore_old_json_news(self):
+        response = self.client.get("/news")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn(
+            b"Agatu Chairman Leads Delegation to Commiserate with NSCDC",
+            response.data,
+        )
+
     def test_news_detail_sanitizes_legacy_content(self):
         with patch(
             "app.load_news",
@@ -504,6 +539,47 @@ class AgatuWebsiteTestCase(unittest.TestCase):
 
         self.assertEqual(response.status_code, 413)
         self.assertIn(b"Upload too large", response.data)
+
+
+    def test_admin_dashboard_does_not_use_json_news_fallback(self):
+        admin = User(
+            {
+                "id": "test-admin",
+                "username": "admin",
+                "email": "admin@example.com",
+                "role": "admin",
+                "full_name": "Test Admin",
+            }
+        )
+
+        with app.app_context():
+            NewsArticle.__table__.drop(db.engine)
+
+        try:
+            with patch.object(
+                login_manager, "_user_callback", return_value=admin
+            ):
+                with self.client.session_transaction() as session:
+                    session["_user_id"] = "test-admin"
+                    session["_fresh"] = True
+
+                response = self.client.get("/admin")
+
+            self.assertEqual(response.status_code, 200)
+            self.assertIn(
+                b"News data temporarily unavailable",
+                response.data,
+            )
+            self.assertNotIn(
+                b"Benue Government and CRS Launch RAPID Humanitarian Project",
+                response.data,
+            )
+
+        finally:
+            with app.app_context():
+                db.session.remove()
+                NewsArticle.__table__.create(db.engine, checkfirst=True)
+
 
 if __name__ == '__main__':
     unittest.main()

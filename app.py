@@ -87,6 +87,12 @@ app.config["UPLOAD_FOLDER"] = upload_folder or os.path.join(
 db.init_app(app)
 migrate = Migrate(app, db)
 
+database_dialect = database_url.split(":", 1)[0]
+app.logger.info(
+    "Agatu website initialized. Configured database dialect: %s.",
+    database_dialect,
+)
+
 # Limit each incoming request, including uploaded photos, to 5 MiB.
 app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
 
@@ -154,11 +160,57 @@ def get_contact_messages():
     ).all()
     return [message.to_dict() for message in messages]
 
-def load_news():
+def load_news_from_json():
+    """Load public news from the bundled JSON file when the database fails."""
+    news_path = os.path.join(app.root_path, "data", "news.json")
+
+    try:
+        with open(news_path, encoding="utf-8") as news_file:
+            articles = json.load(news_file)
+
+        if not isinstance(articles, list):
+            raise ValueError("News JSON must contain a list of articles.")
+
+        valid_articles = [
+            article for article in articles
+            if isinstance(article, dict)
+        ]
+
+        if len(valid_articles) != len(articles):
+            app.logger.warning(
+                "Skipped invalid entries in the JSON news fallback."
+            )
+
+        app.logger.info(
+            "Loaded %d news articles from the JSON fallback.",
+            len(valid_articles),
+        )
+        return valid_articles
+
+    except (OSError, json.JSONDecodeError, ValueError):
+        app.logger.exception("Unable to load the JSON news fallback.")
+        return []
+
+
+def load_news_from_database():
+    """Load news articles strictly from the configured database."""
     articles = NewsArticle.query.order_by(
         NewsArticle.position.asc(), NewsArticle.id.asc()
     ).all()
     return [article.to_dict() for article in articles]
+
+
+def load_news():
+    """Load public news, falling back to JSON when the database fails."""
+    try:
+        return load_news_from_database()
+
+    except SQLAlchemyError:
+        db.session.rollback()
+        app.logger.exception(
+            "Database news query failed; attempting JSON fallback."
+        )
+        return load_news_from_json()
 
 def simple_slug(text):
     text = text.lower()
@@ -558,11 +610,22 @@ def logout():
 @admin_required
 def admin_dashboard():
     messages = get_contact_messages()
-    all_news = load_news()
+    news_error = False
+
+    try:
+        all_news = load_news_from_database()
+    except SQLAlchemyError:
+        db.session.rollback()
+        app.logger.exception(
+            "Admin dashboard could not load news from the database."
+        )
+        all_news = []
+        news_error = True
+
     unread_count = sum(1 for m in messages if not m.get("is_read", False))
 
     stats = {
-        "total_news": len(all_news),
+        "total_news": "—" if news_error else len(all_news),
         "total_projects": len(PROJECTS),
         "total_wards": len(WARDS),
         "total_messages": len(messages),
@@ -575,6 +638,7 @@ def admin_dashboard():
         stats=stats,
         recent_messages=messages[:5],
         news=all_news,
+        news_error=news_error,
     )
 
 
